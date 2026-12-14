@@ -22,7 +22,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var sidebarSubtitle: String {
         switch self {
-        case .general: return "Artwork, lookup & paths"
+        case .general: return "Updates, artwork & paths"
         case .localLibrary: return "Folders, imports & NAS"
         case .navidrome: return "Streaming & offline"
         case .opticalCD: return "Engine & drive control"
@@ -32,7 +32,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     var pageSubtitle: String {
         switch self {
         case .general:
-            return "Configure digital artwork behavior, online CD lookup, and where library data is stored."
+            return "Manage software updates, digital artwork behavior, online CD lookup, and library paths."
         case .localLibrary:
             return "Index local folders in place, mount SMB shares from a NAS, or copy files onto this Mac."
         case .navidrome:
@@ -75,6 +75,7 @@ public struct SettingsView: View {
     @ObservedObject var digitalEngine: DigitalAudioPlayerEngine
     @ObservedObject var navidrome: NavidromeServerManager
     @ObservedObject var offlineDownloads: OfflineDownloadManager
+    @ObservedObject var updateManager: AppUpdateManager
     private let onReplayTutorial: (() -> Void)?
 
     @State private var selectedCategory: SettingsCategory = .general
@@ -114,6 +115,7 @@ public struct SettingsView: View {
         digitalEngine: DigitalAudioPlayerEngine,
         navidrome: NavidromeServerManager,
         offlineDownloads: OfflineDownloadManager? = nil,
+        updateManager: AppUpdateManager,
         onReplayTutorial: (() -> Void)? = nil
     ) {
         self.driveManager = driveManager
@@ -123,6 +125,7 @@ public struct SettingsView: View {
         self.digitalEngine = digitalEngine
         self.navidrome = navidrome
         self.offlineDownloads = offlineDownloads ?? navidrome.offlineDownloads
+        self.updateManager = updateManager
         self.onReplayTutorial = onReplayTutorial
     }
 
@@ -324,8 +327,68 @@ public struct SettingsView: View {
 
     // MARK: - 1. General & Artwork
 
+    private var appVersionBadge: String {
+        let info = Bundle.main.infoDictionary
+        let shortVersion = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        if let build = info?["CFBundleVersion"] as? String, !build.isEmpty {
+            return "v\(shortVersion) (\(build))"
+        }
+        return "v\(shortVersion)"
+    }
+
+    private var lastUpdateCheckSummary: String {
+        guard let date = updateManager.lastUpdateCheckDate else {
+            return "Not checked yet"
+        }
+        return "Last checked \(date.formatted(date: .abbreviated, time: .shortened))"
+    }
+
     private var generalSettingsContent: some View {
         VStack(alignment: .leading, spacing: 16) {
+            SettingsCard(
+                title: "Software Updates",
+                systemImage: "arrow.triangle.2.circlepath",
+                trailing: {
+                    statusPill(text: appVersionBadge, color: .secondary)
+                }
+            ) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Check GitHub Releases for Updates")
+                                .font(.body.weight(.medium))
+                            Text(lastUpdateCheckSummary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Check for Updates…") {
+                            updateManager.checkForUpdates()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!updateManager.canCheckForUpdates)
+                    }
+
+                    Divider()
+
+                    settingsToggleRow(
+                        title: "Automatically Check for Updates",
+                        description: "Periodically checks GitHub Releases in the background via Sparkle and notifies you when a new version of iDigiPlayer is available.",
+                        isOn: $updateManager.automaticallyChecksForUpdates
+                    )
+
+                    Divider()
+
+                    settingsToggleRow(
+                        title: "Automatically Download Updates",
+                        description: "Downloads verified updates silently in the background so they are ready to install.",
+                        isOn: $updateManager.automaticallyDownloadsUpdates
+                    )
+                    .disabled(!updateManager.automaticallyChecksForUpdates)
+                    .opacity(updateManager.automaticallyChecksForUpdates ? 1.0 : 0.55)
+                }
+            }
+
             SettingsCard(title: "Digital Playback & Display", systemImage: "sparkles") {
                 VStack(alignment: .leading, spacing: 12) {
                     settingsToggleRow(

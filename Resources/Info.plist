@@ -22,5 +22,13 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/Moltas-su/iDigiPlayer/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>2yQKvFPWJ6xJ1NBjaNmFO+QpkWqXaa/VMI8BeV3xdP8=</string>
 </dict>
 </plist>

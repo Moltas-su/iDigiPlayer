@@ -9,6 +9,8 @@ public struct iDigiPlayerApp: App {
 
     @StateObject private var visualizerController = VisualizerWindowController()
     @StateObject private var tutorialController = AppTutorialController()
+    @StateObject private var updateManager = AppUpdateManager()
+    @StateObject private var aboutController = AboutWindowController()
 
     @StateObject private var driveManager: OpticalDriveManager
     @StateObject private var detector: AudioCDDetector
@@ -84,9 +86,16 @@ public struct iDigiPlayerApp: App {
         .defaultSize(width: 480, height: 840)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About iDigi Player") {
-                    openWindow(id: "about-idigiplayer")
+                Button("About iDigiPlayer") {
+                    aboutController.show()
                 }
+            }
+
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    updateManager.checkForUpdates()
+                }
+                .disabled(!updateManager.canCheckForUpdates)
             }
 
             CommandGroup(before: .sidebar) {
@@ -235,12 +244,6 @@ public struct iDigiPlayerApp: App {
             }
         }
 
-        Window("About iDigi Player", id: "about-idigiplayer") {
-            AboutView()
-        }
-        .windowResizability(.contentSize)
-        .defaultPosition(.center)
-
         Window("Visualizer Settings", id: "visualizer-settings") {
             VisualizerSettingsView()
         }
@@ -255,6 +258,7 @@ public struct iDigiPlayerApp: App {
                 localLibrary: localLibrary,
                 digitalEngine: digitalEngine,
                 navidrome: navidromeManager,
+                updateManager: updateManager,
                 onReplayTutorial: {
                     tutorialController.replay { mode in
                         playerMode = mode
@@ -262,6 +266,31 @@ public struct iDigiPlayerApp: App {
                 }
             )
         }
+    }
+}
+
+@MainActor
+private final class AboutWindowController: ObservableObject {
+    private var window: NSWindow?
+
+    func show() {
+        if let existing = window {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let hosting = NSHostingController(rootView: AboutView())
+        let win = NSWindow(contentViewController: hosting)
+        win.title = "About iDigiPlayer"
+        win.styleMask = [.titled, .closable]
+        win.isReleasedWhenClosed = false
+        win.isExcludedFromWindowsMenu = true
+        win.setContentSize(NSSize(width: 320, height: 300))
+        win.center()
+        self.window = win
+        win.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 
@@ -286,7 +315,7 @@ private struct AboutView: View {
             }
 
             VStack(spacing: 4) {
-                Text("iDigi Player")
+                Text("iDigiPlayer")
                     .font(.title2.weight(.semibold))
 
                 Text(versionSummary)

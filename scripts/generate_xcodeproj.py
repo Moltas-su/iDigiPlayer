@@ -54,9 +54,11 @@ def generate_project():
 		1037 /* OpticalDeckBackdropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2039 /* OpticalDeckBackdropView.swift */; };
 		1038 /* ChristmasThemeEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2040 /* ChristmasThemeEffects.swift */; };
 		1039 /* AppTutorialOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2041 /* AppTutorialOverlay.swift */; };
+		1040 /* UpdateManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2042 /* UpdateManager.swift */; };
 		1044 /* DiskArbitration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2046 /* DiskArbitration.framework */; };
 		1045 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2047 /* AudioToolbox.framework */; };
 		1046 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 2048 /* AppIcon.icon */; };
+		1047 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 2049 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -101,6 +103,7 @@ def generate_project():
 		2039 /* OpticalDeckBackdropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/iDigiPlayer/Views/OpticalDeckBackdropView.swift"; sourceTree = "<group>"; };
 		2040 /* ChristmasThemeEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/iDigiPlayer/Views/ChristmasThemeEffects.swift"; sourceTree = "<group>"; };
 		2041 /* AppTutorialOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/iDigiPlayer/Views/AppTutorialOverlay.swift"; sourceTree = "<group>"; };
+		2042 /* UpdateManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/iDigiPlayer/App/UpdateManager.swift"; sourceTree = "<group>"; };
 		2046 /* DiskArbitration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiskArbitration.framework; path = System/Library/Frameworks/DiskArbitration.framework; sourceTree = SDKROOT; };
 		2047 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
 		2048 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "Resources/AppIcon.icon"; sourceTree = "<group>"; };
@@ -117,6 +120,7 @@ def generate_project():
 				1016 /* IOKit.framework in Frameworks */,
 				1044 /* DiskArbitration.framework in Frameworks */,
 				1045 /* AudioToolbox.framework in Frameworks */,
+				1047 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,6 +141,7 @@ def generate_project():
 			isa = PBXGroup;
 			children = (
 				2006 /* iDigiPlayerApp.swift */,
+				2042 /* UpdateManager.swift */,
 				2005 /* ContentView.swift */,
 				2036 /* MusicVisualizerWindowView.swift */,
 				2038 /* LibraryArtworkRainfall.swift */,
@@ -222,6 +227,9 @@ def generate_project():
 			dependencies = (
 			);
 			name = iDigiPlayer;
+			packageProductDependencies = (
+				2049 /* Sparkle */,
+			);
 			productName = iDigiPlayer;
 			productReference = 2000 /* iDigiPlayer.app */;
 			productType = "com.apple.product-type.application";
@@ -250,6 +258,9 @@ def generate_project():
 				Base,
 			);
 			mainGroup = 4000 /* MainGroup */;
+			packageReferences = (
+				9001 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			productRefGroup = 4004 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -328,6 +339,7 @@ def generate_project():
 				1031 /* PlaylistManager.swift in Sources */,
 				1032 /* OfflineDownloadManager.swift in Sources */,
 				1006 /* iDigiPlayerApp.swift in Sources */,
+				1040 /* UpdateManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -469,6 +481,25 @@ def generate_project():
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		9001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		2049 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 0001 /* Project object */;
 }

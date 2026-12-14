@@ -5,27 +5,33 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 APP_NAME="iDigiPlayer"
+REPO_SLUG="Moltas-su/iDigiPlayer"
 SCHEME="iDigiPlayer"
 PROJECT="iDigiPlayer.xcodeproj"
 INFO_PLIST="Resources/Info.plist"
+APPCAST_FILE="$ROOT_DIR/appcast.xml"
 BUILD_ROOT="$ROOT_DIR/build/release"
 DERIVED_DATA="$BUILD_ROOT/DerivedData"
 STAGING_DIR="$BUILD_ROOT/dmg-staging"
+SPARKLE_TOOLS_VERSION="2.11.0"
+SPARKLE_TOOLS_DIR="$BUILD_ROOT/../tools/sparkle"
 
 usage() {
     cat <<'EOF'
 Usage: scripts/release.sh <version> [options]
 
-Builds a Universal (arm64 + x86_64) Release iDigiPlayer.app, packages it into
-a drag-and-drop macOS .dmg, tags the commit, and publishes a GitHub Release.
+Builds a Universal (arm64 + x86_64) Release iDigiPlayer.app with embedded
+Sparkle 2 auto-updater, packages it into a drag-and-drop macOS .dmg, signs
+the update for Sparkle, updates appcast.xml, tags the commit, and publishes
+a GitHub Release.
 
 Options:
   --build <number>       Set CFBundleVersion explicitly (default: auto-increment on version change)
   --skip-tests           Skip running `swift test`
   --bump-only            Only update version in Resources/Info.plist and exit
-  --dmg-only             Build .app and .dmg locally without git commit/tag or GitHub release
-  --notes <text>         Inline release notes for GitHub Release
-  --notes-file <path>    File containing release notes for GitHub Release
+  --dmg-only             Build .app, .dmg, and appcast.xml locally without git/GitHub publish
+  --notes <text>         Inline release notes for GitHub Release and appcast
+  --notes-file <path>    File containing release notes for GitHub Release and appcast
   --draft                Create GitHub release as a draft
   --prerelease           Mark GitHub release as a prerelease
   -h, --help             Show this help
@@ -130,23 +136,40 @@ if [[ "$BUMP_ONLY" -eq 1 ]]; then
     exit 0
 fi
 
-for cmd in xcodebuild create-dmg hdiutil codesign lipo git; do
+for cmd in xcodebuild create-dmg hdiutil codesign lipo git python3; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
         echo "Error: Required tool '$cmd' not found." >&2
         exit 1
     fi
 done
 
-if [[ "$DMG_ONLY" -eq 0 ]]; then
-    if ! command -v gh >/dev/null 2>&1; then
-        echo "Error: GitHub CLI 'gh' not found." >&2
-        exit 1
-    fi
-    if ! gh auth status >/dev/null 2>&1; then
-        echo "Error: 'gh' is not authenticated. Run 'gh auth login' first." >&2
+if ! command -v gh >/dev/null 2>&1 || ! gh auth status >/dev/null 2>&1; then
+    if [[ "$DMG_ONLY" -eq 0 || ! -x "$SPARKLE_TOOLS_DIR/bin/sign_update" ]]; then
+        echo "Error: Authenticated GitHub CLI ('gh') is required." >&2
         exit 1
     fi
 fi
+
+ensure_sparkle_tools() {
+    local sign_bin="$SPARKLE_TOOLS_DIR/bin/sign_update"
+    if [[ -x "$sign_bin" ]]; then
+        return 0
+    fi
+    echo "==> Downloading Sparkle $SPARKLE_TOOLS_VERSION CLI tools..."
+    mkdir -p "$SPARKLE_TOOLS_DIR"
+    gh release download "$SPARKLE_TOOLS_VERSION" \
+        -R sparkle-project/Sparkle \
+        -p "Sparkle-${SPARKLE_TOOLS_VERSION}.tar.xz" \
+        -D "$SPARKLE_TOOLS_DIR" \
+        --clobber
+    tar -xf "$SPARKLE_TOOLS_DIR/Sparkle-${SPARKLE_TOOLS_VERSION}.tar.xz" -C "$SPARKLE_TOOLS_DIR"
+    if [[ ! -x "$sign_bin" ]]; then
+        echo "Error: sign_update not found in $SPARKLE_TOOLS_DIR/bin" >&2
+        exit 1
+    fi
+}
+
+ensure_sparkle_tools
 
 if [[ "$SKIP_TESTS" -eq 0 ]]; then
     echo "==> Running swift test..."
@@ -173,7 +196,8 @@ fi
 
 BUILT_VERSION="$("$PLIST_BUDDY" -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")"
 BUILT_BUILD="$("$PLIST_BUDDY" -c "Print :CFBundleVersion" "$APP_PATH/Contents/Info.plist")"
-echo "==> Built $APP_NAME.app version $BUILT_VERSION ($BUILT_BUILD)"
+MIN_SYS_VER="$("$PLIST_BUDDY" -c "Print :LSMinimumSystemVersion" "$APP_PATH/Contents/Info.plist")"
+echo "==> Built $APP_NAME.app version $BUILT_VERSION ($BUILT_BUILD), macOS >= $MIN_SYS_VER"
 
 MAIN_ARCHS="$(lipo -archs "$APP_PATH/Contents/MacOS/$APP_NAME")"
 echo "==> Main binary architectures: $MAIN_ARCHS"
@@ -186,6 +210,13 @@ fi
 HELPER_ARCHS="$(lipo -archs "$HELPER_PATH")"
 echo "==> Optical helper architectures: $HELPER_ARCHS"
 
+SPARKLE_FW="$APP_PATH/Contents/Frameworks/Sparkle.framework"
+if [[ ! -d "$SPARKLE_FW" ]]; then
+    echo "Error: Sparkle.framework was not embedded at $SPARKLE_FW" >&2
+    exit 1
+fi
+echo "==> Embedded Sparkle.framework verified."
+
 echo "==> Verifying code signature..."
 codesign --verify --deep --strict "$APP_PATH"
 
@@ -193,7 +224,7 @@ DMG_NAME="$APP_NAME-$VERSION.dmg"
 DMG_PATH="$BUILD_ROOT/$DMG_NAME"
 rm -f "$DMG_PATH"
 
-# Generate a clean 600x400 Retina-friendly DMG background using CoreGraphics via Swift
+# Generate a clean 600x400 DMG background using CoreGraphics via Swift
 BG_IMAGE="$BUILD_ROOT/dmg-background.png"
 swift - "$BG_IMAGE" <<'SWIFT'
 import AppKit
@@ -221,7 +252,6 @@ NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 
 let bounds = NSRect(x: 0, y: 0, width: width, height: height)
 
-// Brushed-slate / dark anodized aluminum radial backdrop
 let bgGradient = NSGradient(
     colors: [
         NSColor(srgbRed: 0.16, green: 0.175, blue: 0.20, alpha: 1.0),
@@ -230,7 +260,6 @@ let bgGradient = NSGradient(
 )!
 bgGradient.draw(in: bounds, relativeCenterPosition: NSPoint(x: 0.0, y: 0.15))
 
-// Subtle brushed horizontal lines
 NSColor(white: 1.0, alpha: 0.018).setStroke()
 for y in stride(from: 0.0, to: Double(height), by: 2.0) {
     let line = NSBezierPath()
@@ -240,7 +269,6 @@ for y in stride(from: 0.0, to: Double(height), by: 2.0) {
     line.stroke()
 }
 
-// Header title
 let titleAttrs: [NSAttributedString.Key: Any] = [
     .font: NSFont.systemFont(ofSize: 20, weight: .semibold),
     .foregroundColor: NSColor(white: 0.94, alpha: 0.95)
@@ -257,7 +285,6 @@ let subtitle = "Drag iDigiPlayer into Applications to install"
 let subSize = subtitle.size(withAttributes: subAttrs)
 subtitle.draw(at: NSPoint(x: (Double(width) - subSize.width) / 2.0, y: 42), withAttributes: subAttrs)
 
-// Subtle directional arrow between app icon (x~165) and Applications (x~435)
 let arrowColor = NSColor(srgbRed: 0.68, green: 0.74, blue: 0.70, alpha: 0.75)
 arrowColor.setStroke()
 let arrow = NSBezierPath()
@@ -306,22 +333,128 @@ create-dmg \
 
 echo "==> Verifying DMG checksum and image integrity..."
 hdiutil verify "$DMG_PATH"
-shasum -a 256 "$DMG_PATH"
-ls -lh "$DMG_PATH"
+DMG_SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
+DMG_BYTES="$(stat -f%z "$DMG_PATH")"
+echo "SHA-256: $DMG_SHA256 ($DMG_BYTES bytes)"
+
+echo "==> Signing $DMG_NAME for Sparkle EdDSA..."
+SIGN_BIN="$SPARKLE_TOOLS_DIR/bin/sign_update"
+ED_SIG="$("$SIGN_BIN" -p "$DMG_PATH")"
+"$SIGN_BIN" --verify "$DMG_PATH" "$ED_SIG"
+echo "==> Verified Sparkle EdDSA signature: $ED_SIG"
+
+TAG="v$VERSION"
+DOWNLOAD_URL="https://github.com/${REPO_SLUG}/releases/download/${TAG}/${DMG_NAME}"
+RELEASE_LINK="https://github.com/${REPO_SLUG}/releases/tag/${TAG}"
+PUB_DATE="$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")"
+
+NOTES_CONTENT=""
+if [[ -n "$NOTES_FILE" && -f "$NOTES_FILE" ]]; then
+    NOTES_CONTENT="$(cat "$NOTES_FILE")"
+elif [[ -n "$NOTES" ]]; then
+    NOTES_CONTENT="$NOTES"
+fi
+
+echo "==> Updating $APPCAST_FILE..."
+python3 - "$APPCAST_FILE" "$VERSION" "$BUILT_BUILD" "$MIN_SYS_VER" "$DOWNLOAD_URL" "$RELEASE_LINK" "$PUB_DATE" "$DMG_BYTES" "$ED_SIG" "$NOTES_CONTENT" <<'PY'
+import email.utils
+import html
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+(
+    appcast_path,
+    short_version,
+    build_version,
+    min_system,
+    download_url,
+    release_link,
+    pub_date,
+    byte_length,
+    ed_signature,
+    notes_text,
+) = sys.argv[1:11]
+
+SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+DC_NS = "http://purl.org/dc/elements/1.1/"
+ET.register_namespace("sparkle", SPARKLE_NS)
+ET.register_namespace("dc", DC_NS)
+
+def sparkle_tag(name: str) -> str:
+    return f"{{{SPARKLE_NS}}}{name}"
+
+if os.path.exists(appcast_path):
+    tree = ET.parse(appcast_path)
+    rss = tree.getroot()
+    channel = rss.find("channel")
+else:
+    rss = ET.Element("rss", {"version": "2.0"})
+    channel = ET.SubElement(rss, "channel")
+    ET.SubElement(channel, "title").text = "iDigiPlayer Updates"
+    ET.SubElement(channel, "description").text = "Updates for iDigiPlayer."
+    ET.SubElement(channel, "language").text = "en"
+    tree = ET.ElementTree(rss)
+
+# Remove any existing item for the same build or shortVersionString
+for existing in list(channel.findall("item")):
+    v_el = existing.find(sparkle_tag("version"))
+    sv_el = existing.find(sparkle_tag("shortVersionString"))
+    if (v_el is not None and v_el.text == build_version) or (
+        sv_el is not None and sv_el.text == short_version
+    ):
+        channel.remove(existing)
+
+item = ET.Element("item")
+ET.SubElement(item, "title").text = f"iDigiPlayer {short_version}"
+ET.SubElement(item, "link").text = release_link
+ET.SubElement(item, sparkle_tag("version")).text = build_version
+ET.SubElement(item, sparkle_tag("shortVersionString")).text = short_version
+ET.SubElement(item, sparkle_tag("minimumSystemVersion")).text = min_system
+ET.SubElement(item, "pubDate").text = pub_date
+
+if notes_text.strip():
+    lines = [html.escape(line.strip()) for line in notes_text.strip().splitlines() if line.strip()]
+    body_html = "<br/>".join(lines)
+    desc_el = ET.SubElement(item, "description")
+    desc_el.text = f"<p>{body_html}</p>"
+
+ET.SubElement(
+    item,
+    "enclosure",
+    {
+        "url": download_url,
+        "length": byte_length,
+        "type": "application/octet-stream",
+        sparkle_tag("edSignature"): ed_signature,
+    },
+)
+
+# Insert new item right after channel metadata (title/description/language)
+insert_idx = 0
+for idx, child in enumerate(list(channel)):
+    if child.tag in ("title", "description", "language", "link"):
+        insert_idx = idx + 1
+channel.insert(insert_idx, item)
+
+ET.indent(tree, space="    ")
+tree.write(appcast_path, encoding="utf-8", xml_declaration=True)
+with open(appcast_path, "a", encoding="utf-8") as f:
+    f.write("\n")
+PY
 
 if [[ "$DMG_ONLY" -eq 1 ]]; then
-    echo "==> Done (--dmg-only). DMG available at: $DMG_PATH"
+    echo "==> Done (--dmg-only). DMG: $DMG_PATH | Appcast: $APPCAST_FILE"
     exit 0
 fi
 
-TAG="v$VERSION"
 if git rev-parse "$TAG" >/dev/null 2>&1; then
     echo "Error: Git tag '$TAG' already exists locally." >&2
     exit 1
 fi
 
-if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "==> Committing release prep changes for $TAG..."
+if ! git diff --quiet || ! git diff --cached --quiet || [[ -n "$(git status --porcelain)" ]]; then
+    echo "==> Committing release changes for $TAG..."
     git add -A
     git commit -m "Release $TAG"
 fi
@@ -340,6 +473,7 @@ echo "==> Publishing GitHub Release $TAG..."
 RELEASE_ARGS=(
     "$TAG"
     "$DMG_PATH"
+    "$APPCAST_FILE"
     --title "iDigiPlayer $VERSION"
 )
 if [[ -n "$DRAFT_FLAG" ]]; then
