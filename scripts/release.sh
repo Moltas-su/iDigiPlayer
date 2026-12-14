@@ -11,10 +11,10 @@ PROJECT="iDigiPlayer.xcodeproj"
 INFO_PLIST="Resources/Info.plist"
 APPCAST_FILE="$ROOT_DIR/appcast.xml"
 BUILD_ROOT="$ROOT_DIR/build/release"
-DERIVED_DATA="$BUILD_ROOT/DerivedData"
-STAGING_DIR="$BUILD_ROOT/dmg-staging"
+DERIVED_DATA="$BUILD_ROOT/DerivedData.noindex"
+STAGING_DIR="$BUILD_ROOT/dmg-staging.noindex"
 SPARKLE_TOOLS_VERSION="2.11.0"
-SPARKLE_TOOLS_DIR="$BUILD_ROOT/../tools/sparkle"
+SPARKLE_TOOLS_DIR="$ROOT_DIR/build/tools.noindex/sparkle"
 
 usage() {
     cat <<'EOF'
@@ -336,6 +336,9 @@ hdiutil verify "$DMG_PATH"
 DMG_SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 DMG_BYTES="$(stat -f%z "$DMG_PATH")"
 echo "SHA-256: $DMG_SHA256 ($DMG_BYTES bytes)"
+
+# Remove intermediate .app bundles so only the .dmg remains
+rm -rf "$DERIVED_DATA" "$STAGING_DIR" "$BG_IMAGE"
 
 echo "==> Signing $DMG_NAME for Sparkle EdDSA..."
 SIGN_BIN="$SPARKLE_TOOLS_DIR/bin/sign_update"
