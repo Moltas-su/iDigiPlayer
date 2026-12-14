@@ -42,7 +42,7 @@ It is written in Swift and SwiftUI using CoreAudio, AVAudioEngine, DiskArbitrati
 
 Because prebuilt GitHub releases are not notarized with a paid Apple Developer ID certificate, macOS Gatekeeper will warn the first time you open a newly downloaded build (and again after replacing the app with an updated release). To allow a downloaded `.app`:
 
-1. Move `iDigiPlayer.app` to `/Applications`.
+1. Open the downloaded `.dmg` from [Releases](https://github.com/Moltas-su/iDigiPlayer/releases) and drag `iDigiPlayer.app` into **Applications**.
 2. Right-click (or Control-click) the app and choose **Open** (or allow it in **System Settings → Privacy & Security**), or run:
 
 ```bash
