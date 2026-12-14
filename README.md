@@ -1,8 +1,12 @@
-# iDigi Player
+# iDigiPlayer
 
-iDigi Player is a native macOS app for playing physical Audio CDs from external optical drives, alongside a digital library player for local music folders, SMB shares, and Navidrome servers.
+iDigiPlayer is a native macOS app for playing physical Audio CDs from external optical drives, alongside a digital library player for local music folders, SMB shares, and Navidrome servers.
 
 It is written in Swift and SwiftUI using CoreAudio, AVAudioEngine, DiskArbitration, and DiscRecording.
+
+## Screenshots
+
+![iDigiPlayer Digital Library](docs/images/digital-library.jpg)
 
 ## Features
 

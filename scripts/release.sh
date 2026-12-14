@@ -245,7 +245,7 @@ let titleAttrs: [NSAttributedString.Key: Any] = [
     .font: NSFont.systemFont(ofSize: 20, weight: .semibold),
     .foregroundColor: NSColor(white: 0.94, alpha: 0.95)
 ]
-let title = "iDigi Player"
+let title = "iDigiPlayer"
 let titleSize = title.size(withAttributes: titleAttrs)
 title.draw(at: NSPoint(x: (Double(width) - titleSize.width) / 2.0, y: Double(height) - 56), withAttributes: titleAttrs)
 
@@ -332,7 +332,7 @@ if ! git remote get-url origin >/dev/null 2>&1; then
 fi
 
 echo "==> Tagging $TAG and pushing to origin..."
-git tag -a "$TAG" -m "iDigi Player $VERSION"
+git tag -a "$TAG" -m "iDigiPlayer $VERSION"
 git push -u origin main
 git push origin "$TAG"
 
@@ -340,7 +340,7 @@ echo "==> Publishing GitHub Release $TAG..."
 RELEASE_ARGS=(
     "$TAG"
     "$DMG_PATH"
-    --title "iDigi Player $VERSION"
+    --title "iDigiPlayer $VERSION"
 )
 if [[ -n "$DRAFT_FLAG" ]]; then
     RELEASE_ARGS+=("$DRAFT_FLAG")
