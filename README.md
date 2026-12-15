@@ -6,7 +6,7 @@ It is written in Swift and SwiftUI using CoreAudio, AVAudioEngine, DiskArbitrati
 
 ## Screenshots
 
-| Optical CD Deck | Digital Library & Navidrome |
+| CD Deck | Digital Library |
 | :---: | :---: |
 | ![iDigiPlayer Optical CD Deck](docs/images/optical-cd-deck.jpg) | ![iDigiPlayer Digital Library](docs/images/digital-library.jpg) |
 
